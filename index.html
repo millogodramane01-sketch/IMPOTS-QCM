@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>PROJET IMPOTS - MIILLOGO DRAMANE</title>
+    <script>
+        window.MathJax = {
+            tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] },
+            svg: { fontCache: 'global' }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap');
+        * { box-sizing: border-box; -webkit-print-color-adjust: exact; }
+        
+        body { 
+            font-family: 'Roboto', sans-serif; 
+            background: #2c3e50; 
+            margin: 0; padding: 0; color: #333; 
+        }
+        
+        .no-print { 
+            padding: 20px; text-align: center; background: #34495e; color: white;
+            position: sticky; top: 0; z-index: 9999; border-bottom: 5px solid #27ae60;
+        }
+
+        textarea { width: 90%; height: 100px; margin-top: 10px; border-radius: 5px; padding: 10px; }
+        button { padding: 12px 25px; cursor: pointer; border: none; border-radius: 50px; font-weight: bold; margin: 5px; color: white; }
+        .btn-gen { background: #27ae60; } .btn-pdf { background: #2980b9; }
+
+        #document-container { background: #1a1a1a; padding: 20px 0; }
+        
+        .page { 
+            width: 210mm; 
+            height: 297mm; 
+            padding: 15mm; 
+            margin: 20px auto; 
+            background: white; 
+            position: relative; 
+            display: flex; 
+            flex-direction: column;
+            box-shadow: 0 0 15px rgba(0,0,0,0.5);
+            overflow: hidden;
+            page-break-after: always;
+        }
+        
+        .main-border {
+            border: 6px double #000; 
+            padding: 5mm; 
+            flex-grow: 1;
+            display: flex; 
+            flex-direction: column; 
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .header-top { 
+            display: flex; justify-content: space-between; font-weight: bold; 
+            font-size: 12px; border-bottom: 2px solid #000; margin-bottom: 10px; padding-bottom: 5px;
+            text-transform: uppercase;
+        }
+
+        .titre-cadre { 
+            display: none;
+            border: 3px solid #000; padding: 10px; text-align: center; margin-bottom: 15px;
+            background: #f9f9f9; box-shadow: 3px 3px 0px #000;
+        }
+        .first-page .titre-cadre { display: block; }
+        .titre-cadre h1 { margin: 0; font-size: 20px; text-transform: uppercase; }
+
+        .content-area { flex-grow: 1; }
+
+        .question-box { margin-bottom: 15px; }
+        .q-text { font-weight: bold; font-size: 14px; display: block; margin-bottom: 5px; text-align: justify; }
+        .opt { display: block; font-size: 13px; margin-left: 20px; margin-bottom: 3px; }
+
+        /* Le bloc de correction ne doit JAMAIS être coupé */
+        .correction-block { 
+            margin-top: 2.5em; 
+            padding: 12px; 
+            border: 1.5px solid #27ae60; 
+            background: #eafaf1; 
+            border-radius: 15px;
+            page-break-inside: avoid; 
+        }
+        .ans-label { font-weight: bold; color: #c0392b; font-size: 14px; display: block; }
+        .justif-label { font-weight: bold; color: #1e8449; font-size: 12px; text-decoration: underline; }
+        .justif-text { font-style: italic; font-size: 13px; text-align: justify; }
+
+        .footer-brand { text-align: center; font-size: 9px; margin-top: auto; border-top: 1px solid #000; padding-top: 5px; }
+        
+        .page-number-box { 
+            position: absolute; bottom: 3mm; right: 3mm; 
+            border: 1px solid #000; padding: 2px 8px; 
+            font-weight: bold; font-size: 10px; background: white; 
+        }
+
+        @media print { 
+            body { background: white; }
+            .no-print { display: none; }
+            #document-container { padding: 0; background: none; }
+            .page { margin: 0; box-shadow: none; border: none; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="no-print">
+    <input type="text" id="titreExamen" placeholder="TITRE DU PROJET" style="width:300px; padding:10px;">
+    <textarea id="inputQCM" placeholder="Collez vos QCM ici..."></textarea><br>
+    <button class="btn-gen" onclick="engine()">GÉNÉRER L'EXAMEN</button>
+    <button class="btn-pdf" onclick="window.print()">IMPRIMER PDF</button>
+</div>
+
+<div id="document-container"></div>
+
+<script>
+function createPage(isFirst, titre) {
+    const page = document.createElement('div');
+    page.className = 'page' + (isFirst ? ' first-page' : '');
+    page.innerHTML = `
+        <div class="main-border">
+            <div class="header-top"><span>MILLOGO CONCEPTION</span><span>BURKINA FASO</span></div>
+            <div class="titre-cadre"><h1>${titre}</h1></div>
+            <div class="content-area"></div>
+            <div class="footer-brand">CONCEPTION : MIILLOGO DRAMANE - TEL: +226 76 98 45 16</div>
+            <div class="page-number-box">PAGE <span class="p-idx"></span> / <span class="p-tot"></span></div>
+        </div>`;
+    return page;
+}
+
+function checkOverflow(element, page) {
+    const borderRect = page.querySelector('.main-border').getBoundingClientRect();
+    const elemRect = element.getBoundingClientRect();
+    return elemRect.bottom > borderRect.bottom - 15;
+}
+
+function engine() {
+    const titre = document.getElementById('titreExamen').value || "PROJET IMPOTS 2026";
+    const raw = document.getElementById('inputQCM').value;
+    const container = document.getElementById('document-container');
+    container.innerHTML = "";
+    
+    if(!raw.trim()) return;
+
+    const blocks = raw.split(/(?=\d+[\.\)])/g).filter(b => b.trim().length > 5);
+    
+    let currentPage = createPage(true, titre);
+    container.appendChild(currentPage);
+    let currentContentArea = currentPage.querySelector('.content-area');
+
+    blocks.forEach((block) => {
+        const lines = block.split('\n').map(l => l.trim()).filter(l => l !== "");
+        let q = "", opts = [], ans = "", justif = "";
+
+        lines.forEach(l => {
+            if(/^\d+[\.\)]/.test(l)) q = l;
+            else if(/^[A-Z][\.\);]/.test(l)) opts.push(l);
+            else if(/^r[ée]ponse/i.test(l)) ans = l.replace(/^r[ée]ponse\s*[:\s]*/i, "");
+            else if(/^justification/i.test(l)) justif = l.replace(/^justification\s*[:\s]*/i, "");
+        });
+
+        if(q) {
+            // 1. Création de la question et des options
+            const qDiv = document.createElement('div');
+            qDiv.className = 'question-box';
+            qDiv.innerHTML = `<span class="q-text">${q}</span>` + 
+                             opts.map(o => `<span class="opt">${o}</span>`).join('');
+            
+            currentContentArea.appendChild(qDiv);
+
+            // Si la question elle-même déborde dès le début
+            if (checkOverflow(qDiv, currentPage)) {
+                currentContentArea.removeChild(qDiv);
+                currentPage = createPage(false, titre);
+                container.appendChild(currentPage);
+                currentContentArea = currentPage.querySelector('.content-area');
+                currentContentArea.appendChild(qDiv);
+            }
+
+            // 2. Création du bloc de justification (ENCADRÉ)
+            const corrDiv = document.createElement('div');
+            corrDiv.className = 'correction-block';
+            corrDiv.innerHTML = `
+                <span class="ans-label">Réponse : ${ans}</span>
+                <span class="justif-label">Justification :</span>
+                <div class="justif-text">${justif}</div>`;
+
+            currentContentArea.appendChild(corrDiv);
+
+            // SI LA JUSTIFICATION DÉBORDE : On la passe à la page suivante
+            if (checkOverflow(corrDiv, currentPage)) {
+                currentContentArea.removeChild(corrDiv);
+                currentPage = createPage(false, titre);
+                container.appendChild(currentPage);
+                currentContentArea = currentPage.querySelector('.content-area');
+                currentContentArea.appendChild(corrDiv);
+            }
+        }
+    });
+
+    const allPages = container.querySelectorAll('.page');
+    allPages.forEach((p, idx) => {
+        p.querySelector('.p-idx').innerText = idx + 1;
+        p.querySelector('.p-tot').innerText = allPages.length;
+    });
+
+    if (window.MathJax) MathJax.typesetPromise([container]);
+}
+</script>
+</body>
+</html>
